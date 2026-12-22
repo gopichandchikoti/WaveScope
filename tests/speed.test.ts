@@ -49,6 +49,25 @@ describe('bounded network measurement engine', () => {
       expect(String(args[0])).toMatch(/^https:\/\/speed\.cloudflare\.com\/__(down|up)/);
     }
   });
+  it('leaves the cost of opening the connection out of the latency samples', async () => {
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    let opened = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) => {
+        clock += opened ? 50 : 400;
+        opened = true;
+        return server(input);
+      }),
+    );
+    try {
+      const result = await runSpeedTest({ profile: 'quick', signal: new AbortController().signal, onStage: vi.fn() });
+      expect(result.latency).toEqual(Array(6).fill(50));
+    } finally {
+      now.mockRestore();
+    }
+  });
   it('records unreachable probes and transfer errors as unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')));
     const result = await runSpeedTest({ profile: 'quick', signal: new AbortController().signal, onStage: vi.fn() });

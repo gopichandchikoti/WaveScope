@@ -5,6 +5,7 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => device,
 }));
 import { diagnose, readNetwork, scanNetwork } from '../src/adapter';
+import { CompanionUnavailableError } from '../src/companion';
 const snapshot = {
   timestamp: '2026-11-04T12:00:00Z',
   source: 'boundary fixture',
@@ -69,6 +70,19 @@ describe('platform diagnostic boundary', () => {
     await expect(readNetwork()).rejects.toThrow(/companion/);
     fetcher.mockRejectedValue(new Error('Connection closed'));
     await expect(readNetwork()).rejects.toThrow('Connection closed');
+    vi.unstubAllGlobals();
+  });
+  it.each([
+    [
+      'a static host answers with its own page',
+      async () => new Response('The page could not be found', { status: 404 }),
+    ],
+    ['a static host falls back to the app page', async () => new Response('<!doctype html>', { status: 200 })],
+    ['the companion has stopped', async () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('recognises that there is no companion when %s', async (_name, answer) => {
+    vi.stubGlobal('fetch', vi.fn(answer));
+    await expect(readNetwork()).rejects.toBeInstanceOf(CompanionUnavailableError);
+    await expect(diagnose('dns', 'example.com', 4, 1)).rejects.toBeInstanceOf(CompanionUnavailableError);
     vi.unstubAllGlobals();
   });
 });

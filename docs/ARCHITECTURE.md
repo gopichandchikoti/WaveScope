@@ -39,6 +39,8 @@ WaveScope is a local-first Wi-Fi and network diagnostics app for home users and 
 
 One React and TypeScript interface runs in two places: a desktop browser backed by a loopback-only Windows companion, and an Android app through Capacitor with native Java plugins.
 
+The hosted demo is that same interface with neither adapter. `src/adapter.ts` raises `CompanionUnavailableError` when `/api` gives no JSON answer. The app then says what is missing, and the speed test runs without its ping and DNS steps. `vercel.json` sends the companion's content security policy.
+
 ## 2. The big picture
 
 ```mermaid
@@ -265,7 +267,7 @@ flowchart TD
 | Metric | Definition |
 |---|---|
 | Download / upload (Mbps) | Total payload bits divided by total transfer time across the three sizes, over a single HTTPS stream. Upload time includes the server's acknowledgement |
-| HTTPS latency (ms) | Mean of up to six zero-byte request round trips. Includes TLS and browser overhead, so it is higher than ICMP. It is labeled "not ICMP" |
+| HTTPS latency (ms) | Mean of up to six zero-byte request round trips. One unrecorded request opens the connection first, so its DNS, TCP and TLS setup is left out. Includes browser and server overhead, so it is higher than ICMP. It is labeled "not ICMP" |
 | HTTPS jitter (ms) | Mean absolute difference between successive successful HTTPS probes |
 | HTTPS reachability | Successful probes out of six. A failed probe is **not** reported as packet loss |
 | Loaded latency (ms) | A latency probe sent while a download or upload is running. The gap from idle latency shows bufferbloat (queueing in the router or modem under load) |

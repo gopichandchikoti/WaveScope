@@ -134,6 +134,8 @@ export async function runSpeedTest({ profile, signal, onStage }: SpeedOptions): 
     issues: [],
   };
   onStage('HTTPS latency');
+  // Not recorded: the first request also pays for DNS, TCP and TLS setup, which would inflate the average.
+  await latency(bounded);
   for (let index = 0; index < 6; index++) result.latency.push(await latency(bounded));
   if (result.latency.some((value) => value === null)) result.issues.push('One or more HTTPS probes failed.');
   for (const direction of ['download', 'upload'] as const) {
