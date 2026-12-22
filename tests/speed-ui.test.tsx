@@ -8,6 +8,7 @@ import { initialState, type NetworkSnapshot, type TestResult } from '../src/doma
 import { SPEED_ORIGIN, type SpeedResult as SpeedMeasurement } from '../src/speed-domain';
 import * as speed from '../src/speed';
 import * as adapter from '../src/adapter';
+import { CompanionUnavailableError } from '../src/companion';
 vi.mock('../src/speed', () => ({ runSpeedTest: vi.fn() }));
 vi.mock('../src/adapter', () => ({ readNetwork: vi.fn(), diagnose: vi.fn() }));
 const measured: SpeedMeasurement = {
@@ -95,6 +96,21 @@ describe('speed test user flow', () => {
     expect(speed.runSpeedTest).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Run speed test' }));
     await screen.findByText('HTTPS reachability');
+  });
+  it('still measures and saves speed in a browser without the companion', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adapter.readNetwork).mockRejectedValue(new CompanionUnavailableError());
+    const save = vi.fn().mockResolvedValue(undefined);
+    const onNetwork = vi.fn();
+    render(<SpeedTest state={initialState} save={save} onNetwork={onNetwork} browserOnly />);
+    expect(screen.queryByText(/ICMP probes to 1\.1\.1\.1/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Run speed test' }));
+    await screen.findByText('HTTPS reachability');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(adapter.diagnose).not.toHaveBeenCalled();
+    expect(onNetwork).not.toHaveBeenCalled();
+    expect(save.mock.calls[0][0].speedHistory).toEqual([measured]);
+    expect(save.mock.calls[0][0].history).toEqual([]);
   });
   it('cancels an active test without saving and aborts on unmount', async () => {
     const user = userEvent.setup();

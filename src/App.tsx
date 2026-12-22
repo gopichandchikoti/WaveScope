@@ -11,6 +11,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { readNetwork, scanNetwork } from './adapter';
+import { CompanionUnavailableError } from './companion';
 import {
   exportDiagnostics,
   initialState,
@@ -29,6 +30,7 @@ import { Diagnostics } from './Diagnostics';
 import { SpeedTest } from './SpeedTest';
 import { SpeedHistory } from './SpeedResult';
 
+const SETUP_URL = 'https://github.com/gopichandchikoti/WaveScope#readme';
 const items = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
   { id: 'networks', label: 'Nearby networks', icon: <Wifi /> },
@@ -49,6 +51,9 @@ export default function App() {
   const { state, save, ready, error, setError } = useStore(initialState, parseState);
   const [page, setPage] = useState(location.hash.slice(1) || 'overview');
   const [network, setNetwork] = useState<NetworkSnapshot>();
+  // Kept apart from storage errors, so a good connection read cannot hide that records failed to load.
+  const [networkError, setNetworkError] = useState('');
+  const [browserOnly, setBrowserOnly] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanPrompt, setScanPrompt] = useState(false);
@@ -67,9 +72,12 @@ export default function App() {
     try {
       const result = await readNetwork();
       setNetwork((current) => ({ ...result, networks: current?.networks ?? result.networks }));
-      setError('');
+      setBrowserOnly(false);
+      setNetworkError('');
     } catch (cause) {
-      setError(errorText(cause));
+      const missing = cause instanceof CompanionUnavailableError;
+      setBrowserOnly(missing);
+      setNetworkError(missing ? '' : errorText(cause));
     } finally {
       setRefreshing(false);
     }
@@ -104,9 +112,9 @@ export default function App() {
     setScanning(true);
     try {
       setNetwork(await scanNetwork());
-      setError('');
+      setNetworkError('');
     } catch (cause) {
-      setError(errorText(cause));
+      setNetworkError(errorText(cause));
     } finally {
       setScanning(false);
     }
@@ -154,12 +162,23 @@ export default function App() {
           </>
         }
       />
-      {error && (
-        <div className="notice error" role="alert">
-          {error}
+      {[error, networkError].filter(Boolean).map((message) => (
+        <div className="notice error" role="alert" key={message}>
+          {message}
           <button className="button secondary" onClick={() => location.reload()}>
             Reload & retry
           </button>
+        </div>
+      ))}
+      {browserOnly && (
+        <div className="notice" role="status">
+          <span>
+            The speed test works here. Ping, DNS and Wi-Fi details need the WaveScope companion on your computer, or the
+            Android app.
+          </span>
+          <a className="button secondary" href={SETUP_URL}>
+            Get WaveScope
+          </a>
         </div>
       )}
       {!ready && !error ? (
@@ -168,7 +187,7 @@ export default function App() {
         <>
           {page === 'overview' && (
             <>
-              <SpeedTest state={state} save={persist} onNetwork={setNetwork} />
+              <SpeedTest state={state} save={persist} onNetwork={setNetwork} browserOnly={browserOnly} />
               <Overview
                 network={network}
                 history={state.history}

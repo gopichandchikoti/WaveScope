@@ -5,7 +5,8 @@
 **A private, one-stop toolkit for testing your internet connection, your Wi-Fi and your router.**
 
 Press one button to measure download and upload speed, latency, jitter, DNS time and how much your connection slows down under load. Look at the Wi-Fi you are on and the networks around you. Run individual ping, DNS and HTTPS checks against any host. Everything runs on your own device, results stay on your device, and nothing is measured until you ask.
-**Live demo:** https://wave-scope.vercel.app
+
+**Live demo:** https://wave-scope-gray.vercel.app runs the speed test in your browser. Ping, DNS and Wi-Fi details need the Windows companion or the Android app, because a web page cannot read them.
 
 ![WaveScope Overview with a completed speed test](docs/screenshots/overview-speed-test.png)
 
@@ -59,7 +60,7 @@ Open **http://127.0.0.1:5182** and press **Run speed test**.
    | You see | It means |
    |---|---|
    | Download / Upload (Mbps) | Throughput of one HTTPS stream to the test server. Compare against your plan, but expect small differences from multi-stream tools |
-   | HTTPS latency / jitter | Round trips to the test server including TLS. Higher than ping by design |
+   | HTTPS latency / jitter | Round trips to the test server over an open HTTPS connection. Higher than ping by design |
    | Loaded latency / increase under load | How much latency rises while the line is busy. Large increases (over 50 ms) point to router queueing; look for QoS or SQM settings |
    | Round-trip latency card | Real OS ping to 1.1.1.1: average, loss, jitter |
    | Hint under the chart | The app's first matching suggestion for these numbers |

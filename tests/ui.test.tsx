@@ -8,6 +8,7 @@ import App from '../src/App';
 import { initialState, type NetworkSnapshot, type TestResult } from '../src/domain';
 import { saveSnapshot, loadSnapshot } from '../src/storage';
 import * as adapter from '../src/adapter';
+import { CompanionUnavailableError } from '../src/companion';
 vi.mock('../src/adapter', () => ({ readNetwork: vi.fn(), scanNetwork: vi.fn(), diagnose: vi.fn() }));
 const snapshot: NetworkSnapshot = {
   timestamp: '2026-11-03T12:00:00Z',
@@ -71,6 +72,30 @@ async function navigate(page: string) {
   fireEvent(window, new Event('hashchange'));
 }
 describe('WaveScope user journeys (DOM with explicit adapter fixtures)', () => {
+  it('explains a page without the companion and drops the notice once one answers', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adapter.readNetwork).mockRejectedValueOnce(new CompanionUnavailableError());
+    render(<App />);
+    await screen.findByText(/The speed test works here/);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Get WaveScope' }).getAttribute('href')).toContain('github.com');
+    await user.click(screen.getByRole('button', { name: 'Refresh connection' }));
+    await screen.findByRole('heading', { name: 'Fixture access point' });
+    expect(screen.queryByText(/The speed test works here/)).toBeNull();
+  });
+  it('keeps a storage failure visible after the connection reads fine', async () => {
+    indexedDB.open = () => {
+      const request = {} as IDBOpenDBRequest;
+      setTimeout(() => request.onerror?.(new Event('error')));
+      return request;
+    };
+    let answer: (value: NetworkSnapshot) => void = () => undefined;
+    vi.mocked(adapter.readNetwork).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(<App />);
+    await screen.findByText(/Local storage could not open/);
+    await act(async () => answer(snapshot));
+    expect(screen.getByText(/Local storage could not open/)).toBeTruthy();
+  });
   it('handles connection failures, permission denial, foreground monitoring and alternate diagnostics', async () => {
     const user = userEvent.setup();
     vi.mocked(adapter.readNetwork).mockRejectedValueOnce(new Error('OS adapter unavailable'));

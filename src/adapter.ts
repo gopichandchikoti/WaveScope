@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { CompanionUnavailableError } from './companion';
 import { networkSchema, resultSchema, type TestResult } from './domain';
 
 interface NativeNetwork {
@@ -13,8 +14,13 @@ async function request(path: string, body?: unknown) {
     headers: body ? { 'Content-Type': 'application/json', 'X-WaveScope': 'local-action' } : {},
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(90000),
+  }).catch((cause: unknown) => {
+    throw cause instanceof TypeError ? new CompanionUnavailableError() : cause;
   });
-  const data = await response.json();
+  // The companion always answers in JSON. Anything else is a static host's own page.
+  const data = await response.json().catch(() => {
+    throw new CompanionUnavailableError();
+  });
   if (!response.ok) throw new Error(data.error?.message ?? 'The local companion is unavailable. Start npm run dev.');
   return data;
 }
